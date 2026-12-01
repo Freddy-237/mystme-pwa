@@ -75,7 +75,10 @@ export default function InviteLanding({
   return (
     <div className="landing">
       <header className="landing-header">
-        <div className="landing-logo">MystMe</div>
+        <div className="landing-logo">
+          <img className="landing-logo-mark" src="/mystme-symbol.svg" alt="" />
+          MystMe
+        </div>
       </header>
 
       <main className="landing-content">

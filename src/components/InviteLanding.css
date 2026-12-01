@@ -19,9 +19,17 @@
 }
 
 .landing-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 700;
-  color: #7c1d92;
+  color: #512d89;
   letter-spacing: 0.3px;
+}
+
+.landing-logo-mark {
+  width: 28px;
+  height: 28px;
 }
 
 .landing-content {
