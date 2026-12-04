@@ -18,6 +18,9 @@ import type { ResolveLinkDto } from './services/conversation';
 
 type Screen = 'loading' | 'no-invite' | 'landing' | 'chat';
 
+/** How long a conversation can go on from the site after its first message. */
+const WEB_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
 function App() {
   if (window.location.pathname.startsWith('/privacy')) {
     return <PrivacyPolicy />;
@@ -47,9 +50,10 @@ function InviteApp() {
     active: screen === 'chat',
   });
 
-  // The 7-day window belongs to the web IDENTITY, not to a conversation.
-  const webExpiresAtIso = identity.user?.web_expires_at ?? null;
-  const expiresAt = webExpiresAtIso ? new Date(webExpiresAtIso).getTime() : null;
+  // Each conversation can be continued on the site for 7 days after its
+  // first message (the server enforces it too).
+  const startedAtIso = resolvedContext?.conversation?.started_at ?? null;
+  const expiresAt = startedAtIso ? new Date(startedAtIso).getTime() + WEB_WINDOW_MS : null;
 
   // -- Live countdown tick (every 30s) --
   useEffect(() => {
@@ -58,9 +62,10 @@ function InviteApp() {
     return () => clearInterval(timer);
   }, [expiresAt]);
 
-  // Decide initial screen when identity is ready. A visitor who already wrote
-  // through this link goes straight back to their conversation; only a first
-  // visit shows the "send your first message" landing.
+  // Decide initial screen when identity is ready. The landing always comes
+  // first: it explains the 7-day rule and, for a visitor who already wrote
+  // through this link, offers a "Voir la discussion" button (greyed out once
+  // the 7 days are over) instead of the first-message box.
   const selfId = identity.user?.id ?? null;
   useEffect(() => {
     if (identity.loading) return;
@@ -70,30 +75,26 @@ function InviteApp() {
     let alive = true;
     setScreen('loading');
     conversationApi.findByInvite(invite.inviteCode)
-      .then(async (found) => {
+      .then((found) => {
         if (!alive) return;
         setResolvedContext(found);
         setConversationId(found.conversationId);
-        await chat.loadMessages(found.conversationId);
-        if (alive) setScreen('chat');
+        setScreen('landing');
       })
       .catch(() => { if (alive) setScreen('landing'); });
     return () => { alive = false; };
-    // chat.loadMessages is recreated each render; the lookup must run once per identity.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identity.loading, identity.error, invite, selfId]);
 
   // -- derived values --
   const remainingMs = expiresAt ? expiresAt - now : null;
-  // Server state wins: web_locked from /identity/me or a WEB_TRIAL_EXPIRED answer.
-  const expired = Boolean(identity.user?.web_locked)
-    || chat.webLocked
-    || (remainingMs !== null && remainingMs <= 0);
+  // Server state wins: a WEB_TRIAL_EXPIRED answer locks even if the clock disagrees.
+  const expired = chat.webLocked || (remainingMs !== null && remainingMs <= 0);
+  const hasConversation = Boolean(resolvedContext?.conversation?.started_at);
   const countdownLabel = remainingMs !== null ? formatCountdown(remainingMs) : '';
-  const softCtaVisible = !expired && !chat.hardLimitReached && !softCtaDismissed && (chat.selfMessageCount >= 3 || chat.hasPeerReply);
+  const softCtaVisible = !expired && !softCtaDismissed && (chat.selfMessageCount >= 3 || chat.hasPeerReply);
   // Transfer code: needed as soon as the user is in a conversation or locked,
   // so every "install / open the app" action carries it.
-  const transfer = useTransferCode(Boolean(identity.user) && (screen === 'chat' || expired));
+  const transfer = useTransferCode(Boolean(identity.user) && (screen === 'chat' || (hasConversation && expired)));
   const storeLink = getStoreLink(transfer.code);
   const targetDisplayName = resolvedContext?.targetPseudo ?? invite?.senderName ?? 'mystme';
   const anonymousDisplayName = resolvedContext?.anonymousPseudo ?? identity.user?.pseudo ?? 'Ghost_92';
@@ -102,6 +103,12 @@ function InviteApp() {
   const appDeepLink = getTransferDeepLink(transfer.code);
 
   // -- handlers --
+
+  const handleOpenConversation = async () => {
+    if (!conversationId || expired) return;
+    await chat.loadMessages(conversationId);
+    setScreen('chat');
+  };
 
   const handleSendFirstMessage = async () => {
     if (!invite || !identity.user) return;
@@ -114,6 +121,14 @@ function InviteApp() {
       setResolvedContext(resolved);
       setConversationId(resolved.conversationId);
       await conversationApi.sendMessage(resolved.conversationId, firstMessage);
+      // The 7 days start with this first message.
+      setResolvedContext({
+        ...resolved,
+        conversation: {
+          ...resolved.conversation,
+          started_at: resolved.conversation?.started_at ?? new Date().toISOString(),
+        },
+      });
       await chat.loadMessages(resolved.conversationId);
       setLandingInput('');
       setFirstSendSuccess(true);
@@ -191,7 +206,11 @@ function InviteApp() {
           sent={firstSendSuccess}
           loading={chat.chatLoading}
           error={chat.chatError}
-          locked={expired}
+          existingConversation={hasConversation ? {
+            onOpen: () => { void handleOpenConversation(); },
+            locked: expired,
+            remainingLabel: !expired && remainingMs !== null ? countdownLabel : undefined,
+          } : null}
           storeLink={storeLink}
           transferCode={transfer.code}
         />
@@ -257,7 +276,6 @@ function InviteApp() {
 
       <ChatFooter
         expired={expired}
-        hardLimitReached={chat.hardLimitReached}
         storeLink={storeLink}
         appDeepLink={appDeepLink}
         input={chat.input}

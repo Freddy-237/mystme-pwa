@@ -47,7 +47,6 @@ function FooterIcon({ kind }: { kind: 'clock' | 'limit' }) {
 
 interface ChatFooterProps {
   expired: boolean;
-  hardLimitReached: boolean;
   storeLink: string;
   appDeepLink: string;
   input: string;
@@ -78,10 +77,10 @@ export default function ChatFooter(props: ChatFooterProps) {
       <div style={{ padding: '1.5rem', textAlign: 'center', color: '#513768', background: '#fff' }}>
         <p style={{ fontSize: '1rem', fontWeight: 600 }}>
           <FooterIcon kind="clock" />
-          Ta période de chat web (7 jours) est terminée.
+          Les 7 jours de discussion sur le site sont terminés.
         </p>
         <p style={{ fontSize: '0.85rem', opacity: 0.7, marginTop: '0.5rem' }}>
-          Tu peux encore lire tes messages ici. Pour continuer à discuter, télécharge l'app MystMe.
+          Cette conversation est maintenant bloquée ici. Pour la continuer, télécharge l'app MystMe.
         </p>
         <TransferCode code={props.transferCode ?? null} />
         <a
@@ -102,55 +101,6 @@ export default function ChatFooter(props: ChatFooterProps) {
         >
           Télécharger l'app MystMe
         </a>
-      </div>
-    );
-  }
-
-  if (props.hardLimitReached) {
-    return (
-      <div style={{ padding: '1rem 1rem 1.25rem', textAlign: 'center', color: '#513768', background: '#fff', borderTop: '1px solid #efe6ff' }}>
-        <p style={{ fontSize: '1rem', fontWeight: 700 }}>
-          <FooterIcon kind="limit" />
-          Limite du chat web atteinte
-        </p>
-        <p style={{ fontSize: '0.85rem', opacity: 0.8, marginTop: '0.45rem' }}>
-          Pour continuer cette conversation, ouvre MystMe dans l'application.
-        </p>
-        <TransferCode code={props.transferCode ?? null} />
-        <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center', marginTop: '0.8rem', flexWrap: 'wrap' }}>
-          <a
-            href={props.appDeepLink}
-            style={{
-              display: 'inline-block',
-              padding: '0.7rem 1.1rem',
-              borderRadius: '999px',
-              background: 'linear-gradient(110deg, #c83ee3, #7c1d92)',
-              color: '#fff',
-              fontWeight: 700,
-              textDecoration: 'none',
-            }}
-          >
-            Ouvrir dans l'app
-          </a>
-          <a
-            href={props.storeLink}
-            onClick={() => { void copyTransferCode(props.transferCode); }}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              display: 'inline-block',
-              padding: '0.7rem 1.1rem',
-              borderRadius: '999px',
-              border: '1px solid #d7c5ef',
-              color: '#6b3f97',
-              fontWeight: 700,
-              textDecoration: 'none',
-              background: '#fff',
-            }}
-          >
-            Installer MystMe
-          </a>
-        </div>
       </div>
     );
   }

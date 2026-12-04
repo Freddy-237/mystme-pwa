@@ -5,7 +5,6 @@ import type { Message } from '../../types';
 function baseProps(overrides: Record<string, unknown> = {}) {
   return {
     expired: false,
-    hardLimitReached: false,
     storeLink: 'https://store.example/app',
     appDeepLink: 'mystme://chat/conv-1',
     input: 'Bonjour',
@@ -26,16 +25,8 @@ describe('ChatFooter', () => {
   it('renders expired state with store CTA', () => {
     render(<ChatFooter {...baseProps({ expired: true, input: '' })} />);
 
-    expect(screen.getByText('Ta période de chat web (7 jours) est terminée.')).toBeInTheDocument();
+    expect(screen.getByText('Les 7 jours de discussion sur le site sont terminés.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: "Télécharger l'app MystMe" })).toHaveAttribute('href', 'https://store.example/app');
-  });
-
-  it('renders hard limit state with deep link and install actions', () => {
-    render(<ChatFooter {...baseProps({ hardLimitReached: true, input: '' })} />);
-
-    expect(screen.getByText('Limite du chat web atteinte')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: "Ouvrir dans l'app" })).toHaveAttribute('href', 'mystme://chat/conv-1');
-    expect(screen.getByRole('link', { name: 'Installer MystMe' })).toHaveAttribute('href', 'https://store.example/app');
   });
 
   it('renders reply context and lets the user clear it', () => {

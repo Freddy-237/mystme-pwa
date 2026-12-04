@@ -86,7 +86,6 @@ function createChatState(overrides: Record<string, unknown> = {}) {
     normalizeMessages: vi.fn(),
     selfMessageCount: 0,
     hasPeerReply: false,
-    hardLimitReached: false,
     applyServerRule: vi.fn(() => false),
     webLocked: false,
     ...overrides,
@@ -166,17 +165,54 @@ describe('App UI states', () => {
     expect(screen.getByRole('link', { name: "Télécharger l'app" })).toHaveAttribute('href', 'https://store.example/app');
   });
 
-  it('takes a returning visitor straight back to their conversation', async () => {
+  it('shows a returning visitor the landing with "Voir la discussion"', async () => {
     mockedParseInvite.mockReturnValue({ inviteCode: 'ABC123', senderName: 'Mika' });
-    mockedFindByInvite.mockResolvedValueOnce(createResolvedContext());
+    const startedAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+    const found = createResolvedContext();
+    found.conversation.started_at = startedAt;
+    mockedFindByInvite.mockResolvedValueOnce(found);
 
     render(<App />);
 
-    expect(await screen.findByText('Tu es anonyme dans cette conversation')).toBeInTheDocument();
+    const open = await screen.findByRole('button', { name: 'Voir la discussion' });
+    expect(open).toBeEnabled();
+    expect(screen.queryByPlaceholderText('Écris ton message ici…')).not.toBeInTheDocument();
     expect(mockedFindByInvite).toHaveBeenCalledWith('ABC123');
+
+    await act(async () => { fireEvent.click(open); await Promise.resolve(); });
+
     expect(chatState.loadMessages).toHaveBeenCalledWith('conv-1');
-    expect(screen.queryByRole('button', { name: 'Envoyer anonymement' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Tu es anonyme dans cette conversation')).toBeInTheDocument();
     expect(mockedResolveInvite).not.toHaveBeenCalled();
+  });
+
+  it('greys out "Voir la discussion" 7 days after the first message', async () => {
+    mockedParseInvite.mockReturnValue({ inviteCode: 'ABC123', senderName: 'Mika' });
+    const found = createResolvedContext();
+    found.conversation.started_at = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    mockedFindByInvite.mockResolvedValueOnce(found);
+
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: 'Voir la discussion' })).toBeDisabled();
+    expect(screen.getByText('Les 7 jours sont passés.')).toBeInTheDocument();
+    expect(screen.getByText('ABCD-2345')).toBeInTheDocument();
+    expect(mockedUseTransferCode).toHaveBeenLastCalledWith(true);
+  });
+
+  it('an old web identity can still write through a new link', async () => {
+    mockedParseInvite.mockReturnValue({ inviteCode: 'NEW999', senderName: 'Mika' });
+    mockedUseIdentity.mockReturnValue(
+      createIdentityState({
+        user: { id: 'user-1', pseudo: 'GhostNova', origin: 'web', web_locked: true,
+          web_expires_at: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString() },
+      }),
+    );
+
+    render(<App />);
+
+    expect(await screen.findByPlaceholderText('Écris ton message ici…')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent('pendant 7 jours');
   });
 
   it('renders a friendly identity error state', () => {
@@ -252,27 +288,6 @@ describe('App UI states', () => {
     expect(screen.getByText('2j 4h')).toBeInTheDocument();
   });
 
-  it('shows the locked landing (no input) once the web window is over', async () => {
-    mockedParseInvite.mockReturnValue({ inviteCode: 'ABC123', senderName: 'Mika' });
-    mockedUseIdentity.mockReturnValue(
-      createIdentityState({
-        user: {
-          id: 'user-1',
-          pseudo: 'GhostNova',
-          origin: 'web',
-          web_expires_at: new Date(Date.now() - 60_000).toISOString(),
-          web_locked: true,
-        },
-      }),
-    );
-
-    render(<App />);
-
-    expect(await screen.findByText('Ta période de chat web (7 jours) est terminée.')).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText('Écris ton message ici…')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: "Télécharger l'app MystMe" })).toHaveAttribute('href', 'https://store.example/app');
-  });
-
   it('routes server web-rule errors to the dedicated UI instead of a raw error', async () => {
     mockedParseInvite.mockReturnValue({ inviteCode: 'ABC123', senderName: 'Mika' });
     mockedResolveInvite.mockResolvedValue(createResolvedContext());
@@ -305,20 +320,5 @@ describe('App UI states', () => {
     expect(screen.queryByPlaceholderText('Écris ton message ici…')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Écrire avec une nouvelle identité web' }));
     expect(continueOnWeb).toHaveBeenCalled();
-  });
-
-  it('locked landing shows the transfer code and asks for it', async () => {
-    mockedParseInvite.mockReturnValue({ inviteCode: 'ABC123', senderName: 'Mika' });
-    mockedUseIdentity.mockReturnValue(
-      createIdentityState({
-        user: { id: 'user-1', pseudo: 'GhostNova', origin: 'web', web_locked: true,
-          web_expires_at: new Date(Date.now() - 1000).toISOString() },
-      }),
-    );
-
-    render(<App />);
-
-    expect(await screen.findByText('ABCD-2345')).toBeInTheDocument();
-    expect(mockedUseTransferCode).toHaveBeenLastCalledWith(true);
   });
 });
