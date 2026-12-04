@@ -32,7 +32,7 @@ const SECTIONS: { title: string; body: string }[] = [
   },
   {
     title: 'Sessions ouvertes depuis le site',
-    body: 'Si tu as écrit à quelqu\'un depuis le site sans installer l\'application, ta session est effacée automatiquement avec ses conversations au bout de 37 jours au plus (7 jours pour écrire, puis 30 jours pour lire).',
+    body: 'Si tu as écrit à quelqu\'un depuis le site sans installer l\'application, chaque conversation peut se poursuivre sur le site pendant 7 jours après ton premier message, puis elle y est bloquée. Ta session est effacée automatiquement avec ses conversations 30 jours après la fin de ta dernière conversation.',
   },
 ];
 

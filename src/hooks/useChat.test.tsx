@@ -128,20 +128,21 @@ describe('useChat', () => {
     expect(result.current.messages.map((message) => message.text)).toEqual(['Un', 'Deux']);
   });
 
-  it('server WEB_MESSAGE_LIMIT switches to the hard-limit state', async () => {
-    mockedConversationApi.sendMessage.mockRejectedValue(
-      Object.assign(new Error('limit'), { code: 'WEB_MESSAGE_LIMIT', statusCode: 403 }),
-    );
+  it('has no message limit on the web', async () => {
+    mockedConversationApi.sendMessage.mockResolvedValue({
+      id: 'm', sender_id: 'self-1', content: 'x', created_at: new Date().toISOString(),
+    });
     const { result } = renderHook(() =>
       useChat({ conversationId: 'conv-1', selfId: 'self-1', active: true }),
     );
 
-    act(() => result.current.setInput('encore un'));
-    await act(async () => { await result.current.handleSend(); });
+    for (let i = 0; i < 8; i += 1) {
+      act(() => result.current.setInput(`message ${i}`));
+      await act(async () => { await result.current.handleSend(); });
+    }
 
-    expect(result.current.hardLimitReached).toBe(true);
-    expect(result.current.chatError).toBeNull();
-    expect(result.current.input).toBe('encore un');
+    expect(mockedConversationApi.sendMessage).toHaveBeenCalledTimes(8);
+    expect('hardLimitReached' in result.current).toBe(false);
   });
 
   it('server WEB_TRIAL_EXPIRED locks the web chat', async () => {

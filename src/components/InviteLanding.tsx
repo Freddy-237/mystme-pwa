@@ -50,8 +50,14 @@ type Props = {
   sent?: boolean;
   loading?: boolean;
   error?: string | null;
-  /** Web window over: no more writing, invite to install the app. */
-  locked?: boolean;
+  /** Set when this visitor already wrote through this link. */
+  existingConversation?: {
+    onOpen: () => void;
+    /** The 7 days are over: the button is greyed out, install the app. */
+    locked: boolean;
+    /** Time left to chat on the site, e.g. "4j 3h". */
+    remainingLabel?: string;
+  } | null;
   storeLink?: string;
   transferCode?: string | null;
 };
@@ -66,7 +72,7 @@ export default function InviteLanding({
   sent,
   loading,
   error,
-  locked = false,
+  existingConversation = null,
   storeLink,
   transferCode = null,
 }: Props) {
@@ -84,7 +90,9 @@ export default function InviteLanding({
       <main className="landing-content">
         <h1 className="landing-title">
           <LandingIcon kind="ghost" className="landing-title-icon" />
-          Envoie un message anonyme à @{targetName}
+          {existingConversation
+            ? `Ta discussion anonyme avec @${targetName}`
+            : `Envoie un message anonyme à @${targetName}`}
         </h1>
         <p className="landing-subtitle">Ton identité est totalement masquée.</p>
 
@@ -103,23 +111,48 @@ export default function InviteLanding({
         </div>
       </main>
 
-      {locked ? (
+      <p className="landing-notice" role="note">
+        Tu peux discuter avec @{targetName} ici pendant <strong>7 jours</strong> à partir de ton
+        premier message. Ensuite, la conversation sera bloquée sur le site : pour la continuer, il
+        faudra télécharger l&apos;app MystMe.
+      </p>
+
+      {existingConversation ? (
         <section className="landing-action" aria-live="polite">
-          <p className="landing-locked-title">Ta période de chat web (7 jours) est terminée.</p>
-          <p className="landing-locked-sub">
-            Télécharge l&apos;app MystMe pour continuer à écrire à @{targetName}.
-          </p>
-          <TransferCode code={transferCode} />
-          {storeLink && (
-            <a
-              className="landing-cta"
-              href={storeLink}
-              onClick={() => { void copyTransferCode(transferCode); }}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Télécharger l&apos;app MystMe
-            </a>
+          <button
+            type="button"
+            className="landing-cta landing-open"
+            onClick={existingConversation.onOpen}
+            disabled={existingConversation.locked}
+          >
+            Voir la discussion
+          </button>
+          {existingConversation.locked ? (
+            <>
+              <p className="landing-locked-title">Les 7 jours sont passés.</p>
+              <p className="landing-locked-sub">
+                Ta conversation avec @{targetName} est bloquée sur le site. Télécharge l&apos;app
+                MystMe pour la retrouver et continuer à discuter.
+              </p>
+              <TransferCode code={transferCode} />
+              {storeLink && (
+                <a
+                  className="landing-cta"
+                  href={storeLink}
+                  onClick={() => { void copyTransferCode(transferCode); }}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Télécharger l&apos;app MystMe
+                </a>
+              )}
+            </>
+          ) : (
+            existingConversation.remainingLabel && (
+              <p className="landing-remaining">
+                Encore {existingConversation.remainingLabel} pour discuter sur le site.
+              </p>
+            )
           )}
         </section>
       ) : (

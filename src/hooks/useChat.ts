@@ -8,8 +8,6 @@ type PendingUpload =
   | { kind: 'image' | 'video' | 'file'; file: File }
   | { kind: 'audio'; blob: Blob };
 
-export const WEB_MESSAGE_LIMIT = 6;
-
 const AUDIO_MIME_TYPES = [
   'audio/webm;codecs=opus',
   'audio/webm',
@@ -41,9 +39,8 @@ export function useChat({ conversationId, selfId, active }: UseChatOptions) {
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadLabel, setUploadLabel] = useState<string | null>(null);
   const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(null);
-  // Server-side web rules (authoritative over the local counters).
+  // Server-side web rule (WEB_TRIAL_EXPIRED: the 7 days of this conversation are over).
   const [webLocked, setWebLocked] = useState(false);
-  const [serverLimitReached, setServerLimitReached] = useState(false);
   const mediaInputRef = useRef<HTMLInputElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -101,7 +98,6 @@ export function useChat({ conversationId, selfId, active }: UseChatOptions) {
   const applyServerRule = (err: unknown): boolean => {
     const code = getErrorCode(err);
     if (code === 'WEB_TRIAL_EXPIRED') { setWebLocked(true); return true; }
-    if (code === 'WEB_MESSAGE_LIMIT') { setServerLimitReached(true); return true; }
     return false;
   };
 
@@ -129,8 +125,7 @@ export function useChat({ conversationId, selfId, active }: UseChatOptions) {
   // ── send text ──
 
   const handleSend = async () => {
-    const limitReached = messages.filter((m) => m.sender === 'self').length >= WEB_MESSAGE_LIMIT;
-    if (!conversationId || !input.trim() || limitReached || isUploadingMedia) return;
+    if (!conversationId || !input.trim() || isUploadingMedia) return;
     const text = input.trim();
     setInput('');
     try {
@@ -324,8 +319,5 @@ export function useChat({ conversationId, selfId, active }: UseChatOptions) {
     webLocked,
     selfMessageCount: messages.filter((m) => m.sender === 'self').length,
     hasPeerReply: messages.some((m) => m.sender === 'peer'),
-    hardLimitReached:
-      serverLimitReached
-      || messages.filter((m) => m.sender === 'self').length >= WEB_MESSAGE_LIMIT,
   };
 }

@@ -61,4 +61,50 @@ describe('InviteLanding', () => {
     expect(screen.getByText('@Mika pourra te répondre ici.')).toBeInTheDocument();
     expect(screen.getByText('Connexion impossible. Verifie ton reseau puis reessaie.')).toBeInTheDocument();
   });
+
+  it('announces the 7-day rule before the first message', () => {
+    render(
+      <InviteLanding senderName="Mika" value="" onChange={vi.fn()} onSend={vi.fn()} />,
+    );
+    const notice = screen.getByRole('note');
+    expect(notice).toHaveTextContent('pendant 7 jours');
+    expect(notice).toHaveTextContent("télécharger l'app MystMe");
+  });
+
+  it('offers "Voir la discussion" to a visitor who already wrote', () => {
+    const onOpen = vi.fn();
+    render(
+      <InviteLanding
+        senderName="Mika"
+        value=""
+        onChange={vi.fn()}
+        onSend={vi.fn()}
+        existingConversation={{ onOpen, locked: false, remainingLabel: '4j 3h' }}
+      />,
+    );
+
+    expect(screen.queryByPlaceholderText('Écris ton message ici…')).not.toBeInTheDocument();
+    expect(screen.getByText('Encore 4j 3h pour discuter sur le site.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Voir la discussion' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('greys out "Voir la discussion" once the 7 days are over', () => {
+    render(
+      <InviteLanding
+        senderName="Mika"
+        value=""
+        onChange={vi.fn()}
+        onSend={vi.fn()}
+        existingConversation={{ onOpen: vi.fn(), locked: true }}
+        storeLink="https://store.example/app"
+        transferCode="ABCD-2345"
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Voir la discussion' })).toBeDisabled();
+    expect(screen.getByText('Les 7 jours sont passés.')).toBeInTheDocument();
+    expect(screen.getByText('ABCD-2345')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: "Télécharger l'app MystMe" })).toHaveAttribute('href', 'https://store.example/app');
+  });
 });
